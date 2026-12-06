@@ -417,7 +417,7 @@
                     id="wear-rate"
                     min="0"
                     step="0.01"
-                    value="0.35"
+                    value="0.40"
                     oninput="
                       saveSettings();
                       recalculate();
@@ -475,7 +475,7 @@
                       type="number"
                       id="helper-consumables"
                       step="0.01"
-                      value="0.05"
+                      value="0.10"
                       oninput="calcWearHelper()"
                       class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
                     />
@@ -484,7 +484,7 @@
                 <div class="flex items-center justify-between pt-1">
                   <span class="text-slate-600 dark:text-slate-400"
                     >Calculated rate:
-                    <strong id="helper-result">€0.35/hr</strong></span
+                    <strong id="helper-result">€0.40/hr</strong></span
                   >
                   <button
                     type="button"
@@ -1511,8 +1511,11 @@
             document.getElementById("printer-watts").value = saved.printerWatts;
           if (saved.kwhRate !== undefined)
             document.getElementById("kwh-rate").value = saved.kwhRate;
-          if (saved.wearRate !== undefined)
-            document.getElementById("wear-rate").value = saved.wearRate;
+          if (saved.wearRate !== undefined) {
+            const wearRate = parseFloat(saved.wearRate);
+            document.getElementById("wear-rate").value =
+              wearRate === 0.35 ? 0.4 : saved.wearRate;
+          }
           if (saved.mag8Price !== undefined)
             document.getElementById("mag8-price").value = saved.mag8Price;
           if (saved.mag6Price !== undefined)
@@ -1541,7 +1544,7 @@
             parseFloat(document.getElementById("printer-watts").value) || 110,
           kwhRate: parseFloat(document.getElementById("kwh-rate").value) || 0.2,
           wearRate:
-            parseFloat(document.getElementById("wear-rate").value) || 0.35,
+            parseFloat(document.getElementById("wear-rate").value) || 0.4,
           mag8Price:
             parseFloat(document.getElementById("mag8-price").value) || 0.08,
           mag6Price:
