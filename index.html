@@ -44,6 +44,7 @@
       }
       input[type="number"] {
         -moz-appearance: textfield;
+        appearance: textfield;
       }
       .tab-active {
         border-bottom: 2px solid #00ae42;
@@ -385,7 +386,10 @@
                   type="checkbox"
                   id="ams-drying"
                   class="sr-only peer"
-                  onchange="recalculate()"
+                  onchange="
+                    saveSettings();
+                    recalculate();
+                  "
                 />
                 <div
                   class="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-bambu-500"
@@ -692,7 +696,10 @@
                     id="active-minutes"
                     min="0"
                     value="10"
-                    oninput="recalculate()"
+                    oninput="
+                      saveSettings();
+                      recalculate();
+                    "
                     class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500"
                   />
                 </div>
@@ -947,6 +954,7 @@
                   type="checkbox"
                   id="auto-deduct-grams"
                   checked
+                  onchange="saveSettings()"
                   class="w-4 h-4 rounded accent-bambu-500"
                 />
                 <span
@@ -1224,7 +1232,7 @@
             <div>
               <label
                 class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
-                >Cost (€/kg)</label
+                >Offer / Override Cost (€/kg)</label
               >
               <input
                 type="number"
@@ -1290,6 +1298,27 @@
         SETTINGS: "bambu_p2s_settings_v1",
         THEME: "bambu_p2s_theme_v1",
       };
+
+      function safeStorageWrite(key, value) {
+        try {
+          localStorage.setItem(key, value);
+          return true;
+        } catch (error) {
+          console.error(`Failed to save ${key}:`, error);
+          showToast("Storage unavailable: changes were not saved");
+          return false;
+        }
+      }
+
+      function safeStorageRead(key) {
+        try {
+          return localStorage.getItem(key);
+        } catch (error) {
+          console.error(`Failed to read ${key}:`, error);
+          showToast("Storage unavailable: saved data could not be loaded");
+          return null;
+        }
+      }
 
       // Default Bambu Lab P2S Combo Spool Inventory
       const DEFAULT_SPOOLS = [
@@ -1424,7 +1453,7 @@
 
       // ==================== THEME MANAGEMENT ====================
       function initTheme() {
-        const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+        const savedTheme = safeStorageRead(STORAGE_KEYS.THEME);
         if (
           savedTheme === "dark" ||
           (!savedTheme &&
@@ -1436,7 +1465,7 @@
 
       function toggleTheme() {
         const isDark = document.documentElement.classList.toggle("dark");
-        localStorage.setItem(STORAGE_KEYS.THEME, isDark ? "dark" : "light");
+        safeStorageWrite(STORAGE_KEYS.THEME, isDark ? "dark" : "light");
       }
 
       // ==================== TAB NAVIGATION ====================
@@ -1476,7 +1505,7 @@
       // ==================== SETTINGS PERSISTENCE ====================
       function loadSettings() {
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+          const saved = JSON.parse(safeStorageRead(STORAGE_KEYS.SETTINGS));
           if (!saved) return;
           if (saved.printerWatts !== undefined)
             document.getElementById("printer-watts").value = saved.printerWatts;
@@ -1493,6 +1522,14 @@
           if (saved.failureBuffer !== undefined)
             document.getElementById("failure-buffer").value =
               saved.failureBuffer;
+          if (saved.amsDrying !== undefined)
+            document.getElementById("ams-drying").checked = saved.amsDrying;
+          if (saved.activeMinutes !== undefined)
+            document.getElementById("active-minutes").value =
+              saved.activeMinutes;
+          if (saved.autoDeduct !== undefined)
+            document.getElementById("auto-deduct-grams").checked =
+              saved.autoDeduct;
         } catch (e) {
           console.error("Failed to load settings:", e);
         }
@@ -1513,8 +1550,15 @@
             parseFloat(document.getElementById("labor-rate").value) || 0,
           failureBuffer:
             parseFloat(document.getElementById("failure-buffer").value) || 0,
+          amsDrying: document.getElementById("ams-drying").checked,
+          activeMinutes:
+            parseFloat(document.getElementById("active-minutes").value) || 0,
+          autoDeduct: document.getElementById("auto-deduct-grams").checked,
         };
-        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+        return safeStorageWrite(
+          STORAGE_KEYS.SETTINGS,
+          JSON.stringify(settings),
+        );
       }
 
       // ==================== MULTI-SPOOL FILAMENT ROWS ====================
@@ -1564,6 +1608,16 @@
           const subCost = (row.grams / 1000) * row.customPrice;
           const badge = document.getElementById(`row-subcost-${rowId}`);
           if (badge) badge.textContent = formatEuro(subCost);
+        } else if (field === "overridePrice") {
+          const parsed = parseFloat(value);
+          row.overridePrice =
+            value === "" || isNaN(parsed) ? null : Math.max(0, parsed);
+          const spool = spools.find((s) => s.id === row.spoolId);
+          const pricePerKg =
+            row.overridePrice ?? (spool ? spool.pricePerKg : 0);
+          const badge = document.getElementById(`row-subcost-${rowId}`);
+          if (badge)
+            badge.textContent = formatEuro((row.grams / 1000) * pricePerKg);
         }
         recalculate();
       }
@@ -1577,7 +1631,7 @@
             const pricePerKg = isCustom
               ? row.customPrice || 20
               : selectedSpool
-                ? selectedSpool.pricePerKg
+                ? (row.overridePrice ?? selectedSpool.pricePerKg)
                 : 0;
             const subCost = (row.grams / 1000) * pricePerKg;
             const swatchColor = selectedSpool ? selectedSpool.color : "#64748b";
@@ -1630,8 +1684,11 @@
                 </div>
               `
                   : `
-                <div class="text-xs text-slate-500 dark:text-slate-400 pt-3">
-                  Rate: <strong class="text-slate-700 dark:text-slate-200">€${pricePerKg.toFixed(2)}/kg</strong>
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">Offer Price (€/kg)</label>
+                  <input type="number" min="0" step="0.01" value="${row.overridePrice ?? ""}" placeholder="${selectedSpool ? selectedSpool.pricePerKg.toFixed(2) : "0.00"}"
+                    oninput="updateFilamentRow(${row.rowId}, 'overridePrice', this.value)"
+                    class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500" />
                 </div>
               `
               }
@@ -1661,7 +1718,7 @@
             row.spoolId === "custom"
               ? parseFloat(row.customPrice) || 0
               : spool
-                ? spool.pricePerKg
+                ? (row.overridePrice ?? spool.pricePerKg)
                 : 0;
           const subCost = (g / 1000) * pricePerKg;
           totalGrams += g;
@@ -1686,10 +1743,14 @@
           0,
           parseFloat(document.getElementById("print-hours").value) || 0,
         );
-        const mins = Math.max(
-          0,
-          parseFloat(document.getElementById("print-minutes").value) || 0,
+        const mins = Math.min(
+          59,
+          Math.max(
+            0,
+            parseFloat(document.getElementById("print-minutes").value) || 0,
+          ),
         );
+        document.getElementById("print-minutes").value = mins;
         const totalHours = hours + mins / 60;
 
         const baseWatts = Math.max(
@@ -1901,6 +1962,7 @@
         document.getElementById("extra-note").value = "";
         document.getElementById("extra-cost").value = 0;
         document.getElementById("active-minutes").value = 5;
+        saveSettings();
         activeFilamentRows = [
           {
             rowId: Date.now(),
@@ -1915,27 +1977,63 @@
       }
 
       // ==================== SPOOL INVENTORY CRUD ====================
+      function normalizeSpools(items) {
+        if (!Array.isArray(items)) return null;
+        const normalized = [];
+        for (const item of items) {
+          if (!item || typeof item !== "object" || !item.id || !item.name)
+            return null;
+          normalized.push({
+            id: String(item.id),
+            name: String(item.name),
+            material: String(item.material || "Other"),
+            color: /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : "#64748b",
+            pricePerKg: Math.max(0, parseFloat(item.pricePerKg) || 0),
+            totalGrams: Math.max(1, parseFloat(item.totalGrams) || 1000),
+            remainingGrams: Math.min(
+              Math.max(1, parseFloat(item.totalGrams) || 1000),
+              Math.max(0, parseFloat(item.remainingGrams) || 0),
+            ),
+          });
+        }
+        return normalized;
+      }
+
       function loadSpools() {
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SPOOLS));
+          const raw = safeStorageRead(STORAGE_KEYS.SPOOLS);
+          const saved = raw ? JSON.parse(raw) : null;
           spools =
-            Array.isArray(saved) && saved.length > 0
-              ? saved
-              : JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
+            normalizeSpools(saved) ||
+            JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
         } catch (e) {
           spools = JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
         }
       }
 
       function saveSpoolsToStorage() {
-        localStorage.setItem(STORAGE_KEYS.SPOOLS, JSON.stringify(spools));
+        const normalized = normalizeSpools(spools);
+        if (!normalized) {
+          showToast("Spool data is invalid and was not saved");
+          return false;
+        }
+        spools = normalized;
+        if (!safeStorageWrite(STORAGE_KEYS.SPOOLS, JSON.stringify(spools)))
+          return false;
         updateBadges();
         renderFilamentRows();
         renderSpoolGrid();
         recalculate();
+        return true;
       }
 
       function resetDefaultSpools() {
+        if (
+          !confirm(
+            "Restore the default spool inventory? Current spool edits and balances will be replaced.",
+          )
+        )
+          return;
         spools = JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
         saveSpoolsToStorage();
         showToast("Restored default Bambu P2S spools");
@@ -2023,6 +2121,9 @@
       }
 
       function deleteSpool(id) {
+        const spool = spools.find((s) => s.id === id);
+        if (!spool) return;
+        if (!confirm(`Delete "${spool.name}" from inventory?`)) return;
         if (spools.length <= 1) {
           showToast("Keep at least one spool in inventory");
           return;
@@ -2084,19 +2185,60 @@
       }
 
       // ==================== PRINT HISTORY LEDGER ====================
+      function normalizeHistory(items) {
+        if (!Array.isArray(items)) return null;
+        return items.map((item) => ({
+          ...item,
+          id: String(item.id || `pr-${Date.now()}-${Math.random()}`),
+          date:
+            typeof item.date === "string"
+              ? item.date
+              : new Date().toISOString(),
+          name: String(item.name || "Unnamed Print"),
+          retailValue:
+            item.retailValue == null
+              ? null
+              : Math.max(0, parseFloat(item.retailValue) || 0),
+          totalGrams: Math.max(0, parseFloat(item.totalGrams) || 0),
+          totalHours: Math.max(0, parseFloat(item.totalHours) || 0),
+          totalKwh: Math.max(0, parseFloat(item.totalKwh) || 0),
+          filamentCost: Math.max(0, parseFloat(item.filamentCost) || 0),
+          electricityCost: Math.max(0, parseFloat(item.electricityCost) || 0),
+          wearCost: Math.max(0, parseFloat(item.wearCost) || 0),
+          extrasCost: Math.max(0, parseFloat(item.extrasCost) || 0),
+          laborCost: Math.max(0, parseFloat(item.laborCost) || 0),
+          bufferCost: Math.max(0, parseFloat(item.bufferCost) || 0),
+          totalCost: Math.max(0, parseFloat(item.totalCost) || 0),
+          usedSpoolsSummary: Array.isArray(item.usedSpoolsSummary)
+            ? item.usedSpoolsSummary.map((used) => ({
+                spoolId: String(used.spoolId || "custom"),
+                name: String(used.name || "Custom Filament"),
+                grams: Math.max(0, parseFloat(used.grams) || 0),
+                cost: Math.max(0, parseFloat(used.cost) || 0),
+              }))
+            : [],
+        }));
+      }
+
       function loadHistory() {
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY));
-          history = Array.isArray(saved) ? saved : [];
+          const raw = safeStorageRead(STORAGE_KEYS.HISTORY);
+          const saved = raw ? JSON.parse(raw) : null;
+          history = normalizeHistory(saved) || [];
         } catch (e) {
           history = [];
         }
       }
 
       function saveHistoryToStorage() {
-        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+        const normalized = normalizeHistory(history);
+        if (!normalized) return false;
+        history = normalized;
+        if (!safeStorageWrite(STORAGE_KEYS.HISTORY, JSON.stringify(history)))
+          return false;
         updateBadges();
         renderHistory();
+        return true;
       }
 
       function savePrintToLedger() {
@@ -2116,7 +2258,10 @@
           ...currentCalculation,
         };
 
-        // Deduct grams from spools if enabled
+        const previousSpools = JSON.parse(JSON.stringify(spools));
+        const previousHistory = JSON.parse(JSON.stringify(history));
+
+        entry.inventoryDeducted = false;
         if (autoDeduct && entry.usedSpoolsSummary) {
           entry.usedSpoolsSummary.forEach((used) => {
             const spool = spools.find((s) => s.id === used.spoolId);
@@ -2125,20 +2270,105 @@
                 0,
                 spool.remainingGrams - used.grams,
               );
+              entry.inventoryDeducted = true;
             }
           });
-          saveSpoolsToStorage();
         }
 
         history.unshift(entry);
-        saveHistoryToStorage();
+        if (!saveSpoolsToStorage() || !saveHistoryToStorage()) {
+          spools = previousSpools;
+          history = previousHistory;
+          safeStorageWrite(STORAGE_KEYS.SPOOLS, JSON.stringify(spools));
+          safeStorageWrite(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+          showToast("Print was not saved because storage failed");
+          return;
+        }
         showToast(`Saved "${entry.name}" (${formatEuro(entry.totalCost)})`);
       }
 
       function deleteHistoryItem(id) {
+        const item = history.find((h) => h.id === id);
+        if (!item) return;
+        if (
+          !confirm(
+            `Delete "${item.name}" from the ledger and restore deducted spool grams?`,
+          )
+        )
+          return;
+
+        if (item.inventoryDeducted !== false) {
+          (item.usedSpoolsSummary || []).forEach((used) => {
+            const spool = spools.find((s) => s.id === used.spoolId);
+            if (spool) {
+              spool.remainingGrams = Math.min(
+                spool.totalGrams,
+                spool.remainingGrams + used.grams,
+              );
+            }
+          });
+        }
+
         history = history.filter((h) => h.id !== id);
+        if (!saveSpoolsToStorage() || !saveHistoryToStorage()) return;
+        showToast("Print removed and spool inventory restored");
+      }
+
+      function editHistoryItem(id) {
+        const item = history.find((h) => h.id === id);
+        if (!item) return;
+        const name = prompt("Print name", item.name);
+        if (name === null) return;
+        const retail = prompt(
+          "Retail / target value (€)",
+          item.retailValue ?? "",
+        );
+        if (retail === null) return;
+        item.name = name.trim() || item.name;
+        const parsedRetail = parseFloat(retail);
+        item.retailValue =
+          retail.trim() && !isNaN(parsedRetail) && parsedRetail >= 0
+            ? parsedRetail
+            : null;
         saveHistoryToStorage();
-        showToast("Print removed from ledger");
+        showToast("Ledger entry updated");
+      }
+
+      function duplicateHistoryItem(id) {
+        const item = history.find((h) => h.id === id);
+        if (!item) return;
+        document.getElementById("print-name").value = item.name;
+        document.getElementById("retail-value").value = item.retailValue ?? "";
+        document.getElementById("print-hours").value = Math.floor(
+          item.totalHours || 0,
+        );
+        document.getElementById("print-minutes").value = Math.round(
+          ((item.totalHours || 0) % 1) * 60,
+        );
+        activeFilamentRows = (item.usedSpoolsSummary || []).map((used) => ({
+          rowId: Date.now() + Math.random(),
+          spoolId: spools.some((s) => s.id === used.spoolId)
+            ? used.spoolId
+            : "custom",
+          grams: used.grams,
+          customPrice: used.spoolId === "custom" ? 20 : null,
+          overridePrice: null,
+        }));
+        if (activeFilamentRows.length === 0) {
+          activeFilamentRows = [
+            {
+              rowId: Date.now(),
+              spoolId: spools[0]?.id || "",
+              grams: 25,
+              customPrice: null,
+              overridePrice: null,
+            },
+          ];
+        }
+        renderFilamentRows();
+        recalculate();
+        switchTab("calculator");
+        showToast(`Duplicated "${item.name}" into calculator`);
       }
 
       function renderHistory() {
@@ -2222,8 +2452,10 @@
               </div>
             </div>
 
-            <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-700 shrink-0">
-              <span class="text-lg font-extrabold text-slate-900 dark:text-white">${formatEuro(item.totalCost)}</span>
+            <div class="flex items-center justify-end gap-1.5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-700 shrink-0">
+              <span class="text-lg font-extrabold text-slate-900 dark:text-white mr-1">${formatEuro(item.totalCost)}</span>
+              <button onclick="editHistoryItem('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition">Edit</button>
+              <button onclick="duplicateHistoryItem('${item.id}')" class="px-2.5 py-1.5 rounded-lg text-bambu-600 dark:text-bambu-500 hover:bg-bambu-500/10 text-xs font-semibold transition">Reuse</button>
               <button onclick="deleteHistoryItem('${item.id}')" aria-label="Delete log entry"
                 class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition">
                 ✕
@@ -2256,21 +2488,26 @@
           "Total Cost (€)",
           "Retail Value (€)",
         ];
-        const rows = history.map((h) => [
-          new Date(h.date).toISOString().split("T")[0],
-          `"${(h.name || "").replace(/"/g, '""')}"`,
-          h.totalGrams.toFixed(1),
-          h.totalHours.toFixed(2),
-          h.totalKwh.toFixed(3),
-          h.filamentCost.toFixed(2),
-          h.electricityCost.toFixed(2),
-          h.wearCost.toFixed(2),
-          h.extrasCost.toFixed(2),
-          h.laborCost.toFixed(2),
-          h.bufferCost.toFixed(2),
-          h.totalCost.toFixed(2),
-          h.retailValue ? h.retailValue.toFixed(2) : "",
-        ]);
+        const rows = history.map((h) => {
+          const safeName = /^[=+@\-]/.test(h.name || "")
+            ? `'${h.name}`
+            : h.name || "";
+          return [
+            new Date(h.date).toISOString().split("T")[0],
+            `"${safeName.replace(/"/g, '""')}"`,
+            h.totalGrams.toFixed(1),
+            h.totalHours.toFixed(2),
+            h.totalKwh.toFixed(3),
+            h.filamentCost.toFixed(2),
+            h.electricityCost.toFixed(2),
+            h.wearCost.toFixed(2),
+            h.extrasCost.toFixed(2),
+            h.laborCost.toFixed(2),
+            h.bufferCost.toFixed(2),
+            h.totalCost.toFixed(2),
+            h.retailValue ? h.retailValue.toFixed(2) : "",
+          ];
+        });
 
         const csvContent = [
           headers.join(","),
@@ -2289,9 +2526,7 @@
           exportedAt: new Date().toISOString(),
           spools,
           history,
-          settings: JSON.parse(
-            localStorage.getItem(STORAGE_KEYS.SETTINGS) || "{}",
-          ),
+          settings: JSON.parse(safeStorageRead(STORAGE_KEYS.SETTINGS) || "{}"),
         };
         downloadFile(
           JSON.stringify(backup, null, 2),
@@ -2308,10 +2543,26 @@
         reader.onload = (e) => {
           try {
             const data = JSON.parse(e.target.result);
-            if (Array.isArray(data.spools)) spools = data.spools;
-            if (Array.isArray(data.history)) history = data.history;
-            if (data.settings)
-              localStorage.setItem(
+            if (!data || typeof data !== "object")
+              throw new Error("Invalid backup");
+            const restoredSpools =
+              data.spools === undefined ? spools : normalizeSpools(data.spools);
+            const restoredHistory =
+              data.history === undefined
+                ? history
+                : normalizeHistory(data.history);
+            if (!restoredSpools || !restoredHistory)
+              throw new Error("Invalid backup data");
+            if (
+              !confirm(
+                "Restore this JSON backup? This replaces your current spools and ledger.",
+              )
+            )
+              return;
+            spools = restoredSpools;
+            history = restoredHistory;
+            if (data.settings && typeof data.settings === "object")
+              safeStorageWrite(
                 STORAGE_KEYS.SETTINGS,
                 JSON.stringify(data.settings),
               );
