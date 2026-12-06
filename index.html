@@ -1,0 +1,2382 @@
+<!doctype html>
+<html lang="en" class="antialiased">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=5.0"
+    />
+    <title>3D Print True Cost Calculator — Bambu Lab P2S</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
+            },
+            colors: {
+              bambu: {
+                50: "#ecfdf5",
+                100: "#d1fae5",
+                500: "#00ae42",
+                600: "#009639",
+                700: "#047857",
+              },
+            },
+          },
+        },
+      };
+    </script>
+    <style>
+      /* Custom scrollbar and clean number input styling */
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type="number"] {
+        -moz-appearance: textfield;
+      }
+      .tab-active {
+        border-bottom: 2px solid #00ae42;
+        color: #00ae42;
+      }
+    </style>
+  </head>
+  <body
+    class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen pb-32 lg:pb-12 transition-colors duration-200"
+  >
+    <!-- Top Navigation Header -->
+    <header
+      class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800"
+    >
+      <div
+        class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2"
+      >
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div
+            class="w-9 h-9 rounded-xl bg-bambu-500 text-white flex items-center justify-center shrink-0 shadow-sm"
+          >
+            <!-- Printer Nozzle SVG Icon -->
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M7 3h10v5l-3 4v3l-2 2-2-2v-3L7 8V3z"
+              />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M4 21h16"
+              />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">
+              3D Print True Cost
+            </h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
+              Bambu Lab P2S Combo • Greece (€)
+            </p>
+          </div>
+        </div>
+
+        <!-- Navigation Tabs & Theme Toggle -->
+        <div class="flex items-center gap-1 sm:gap-2">
+          <nav
+            class="hidden sm:flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-sm font-medium"
+          >
+            <button
+              onclick="switchTab('calculator')"
+              id="nav-calculator"
+              class="px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition"
+            >
+              Calculator
+            </button>
+            <button
+              onclick="switchTab('spools')"
+              id="nav-spools"
+              class="px-3.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
+            >
+              Spools (<span id="spool-count-badge">0</span>)
+            </button>
+            <button
+              onclick="switchTab('history')"
+              id="nav-history"
+              class="px-3.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition"
+            >
+              Ledger (<span id="history-count-badge">0</span>)
+            </button>
+          </nav>
+
+          <button
+            onclick="toggleTheme()"
+            aria-label="Toggle Dark Mode"
+            class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+          >
+            <svg
+              id="icon-sun"
+              class="w-5 h-5 hidden dark:block"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path
+                d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+              ></path>
+            </svg>
+            <svg
+              id="icon-moon"
+              class="w-5 h-5 block dark:hidden"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              viewBox="0 0 24 24"
+            >
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Sub-Navigation Bar -->
+      <div
+        class="sm:hidden grid grid-cols-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold"
+      >
+        <button
+          onclick="switchTab('calculator')"
+          id="mnav-calculator"
+          class="py-3 text-center tab-active"
+        >
+          Calculator
+        </button>
+        <button
+          onclick="switchTab('spools')"
+          id="mnav-spools"
+          class="py-3 text-center text-slate-500 dark:text-slate-400"
+        >
+          Spools (<span id="mspool-count-badge">0</span>)
+        </button>
+        <button
+          onclick="switchTab('history')"
+          id="mnav-history"
+          class="py-3 text-center text-slate-500 dark:text-slate-400"
+        >
+          Ledger (<span id="mhistory-count-badge">0</span>)
+        </button>
+      </div>
+    </header>
+
+    <!-- Toast Notification Banner -->
+    <div
+      id="toast"
+      class="fixed top-20 right-4 z-50 transform translate-x-full opacity-0 transition-all duration-300 pointer-events-none"
+    >
+      <div
+        class="bg-slate-900 dark:bg-slate-800 text-white px-4 py-3 rounded-xl shadow-lg border border-slate-700 flex items-center gap-2.5 text-sm font-medium"
+      >
+        <span class="w-2 h-2 rounded-full bg-bambu-500"></span>
+        <span id="toast-message">Saved!</span>
+      </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 sm:pt-8">
+      <!-- ==================== TAB 1: CALCULATOR ==================== -->
+      <section
+        id="view-calculator"
+        class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+      >
+        <!-- Left Column: Input Cards (7 cols on desktop) -->
+        <div class="lg:col-span-7 space-y-5">
+          <!-- Card 1: Print Identity & Quick Reset -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800"
+          >
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <span
+                  class="w-6 h-6 rounded-lg bg-bambu-500/10 text-bambu-600 dark:text-bambu-500 flex items-center justify-center text-xs font-extrabold"
+                  >1</span
+                >
+                Print Job Details
+              </h2>
+              <button
+                onclick="resetCalculator()"
+                class="text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Reset Form
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="sm:col-span-2">
+                <label
+                  class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                  >Model / Project Name</label
+                >
+                <input
+                  type="text"
+                  id="print-name"
+                  placeholder="e.g., AMS Desiccant Pod / Soap Dish"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                />
+              </div>
+              <div>
+                <label
+                  class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                  >Retail / Target Value (€)</label
+                >
+                <input
+                  type="number"
+                  id="retail-value"
+                  min="0"
+                  step="0.50"
+                  placeholder="Optional"
+                  oninput="recalculate()"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: Multi-Spool Filament Usage -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800"
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <h2 class="text-base font-bold flex items-center gap-2">
+                <span
+                  class="w-6 h-6 rounded-lg bg-bambu-500/10 text-bambu-600 dark:text-bambu-500 flex items-center justify-center text-xs font-extrabold"
+                  >2</span
+                >
+                Filament Used (AMS / Multi-Spool)
+              </h2>
+              <button
+                onclick="addFilamentRow()"
+                class="inline-flex items-center gap-1.5 text-xs font-semibold bg-bambu-500 hover:bg-bambu-600 text-white px-3 py-2 rounded-xl shadow-sm transition"
+              >
+                <span>+ Add Spool</span>
+              </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Enter <strong>Total Filament (g)</strong> from Bambu Studio (model
+              + supports + flush "poop").
+            </p>
+
+            <div id="filament-rows" class="space-y-3">
+              <!-- Dynamic filament rows injected here -->
+            </div>
+          </div>
+
+          <!-- Card 3: Machine Runtime, Electricity & Wear/Decay -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800"
+          >
+            <h2 class="text-base font-bold flex items-center gap-2 mb-4">
+              <span
+                class="w-6 h-6 rounded-lg bg-bambu-500/10 text-bambu-600 dark:text-bambu-500 flex items-center justify-center text-xs font-extrabold"
+                >3</span
+              >
+              Print Runtime, Electricity &amp; Machine Decay
+            </h2>
+
+            <!-- Print Duration Inputs -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+              <div>
+                <label
+                  class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                  >Print Hours</label
+                >
+                <input
+                  type="number"
+                  id="print-hours"
+                  min="0"
+                  max="500"
+                  value="2"
+                  oninput="recalculate()"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                />
+              </div>
+              <div>
+                <label
+                  class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                  >Print Minutes</label
+                >
+                <input
+                  type="number"
+                  id="print-minutes"
+                  min="0"
+                  max="59"
+                  value="30"
+                  oninput="recalculate()"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                />
+              </div>
+              <div>
+                <label
+                  class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                  >P2S Avg Power (W)</label
+                >
+                <input
+                  type="number"
+                  id="printer-watts"
+                  min="10"
+                  max="1500"
+                  value="110"
+                  oninput="
+                    saveSettings();
+                    recalculate();
+                  "
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                />
+              </div>
+              <div>
+                <label
+                  class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                  >Tariff (€ / kWh)</label
+                >
+                <input
+                  type="number"
+                  id="kwh-rate"
+                  min="0"
+                  step="0.01"
+                  value="0.20"
+                  oninput="
+                    saveSettings();
+                    recalculate();
+                  "
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                />
+              </div>
+            </div>
+
+            <!-- AMS 2 Pro Drying Toggle -->
+            <div
+              class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 mb-4"
+            >
+              <div class="pr-2">
+                <div class="text-xs sm:text-sm font-semibold">
+                  AMS 2 Pro Active Drying (+120W)
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400">
+                  Add heater draw if actively drying PETG during print
+                </div>
+              </div>
+              <label
+                class="relative inline-flex items-center cursor-pointer shrink-0"
+              >
+                <input
+                  type="checkbox"
+                  id="ams-drying"
+                  class="sr-only peer"
+                  onchange="recalculate()"
+                />
+                <div
+                  class="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-bambu-500"
+                ></div>
+              </label>
+            </div>
+
+            <!-- Machine Depreciation & Materials Decay -->
+            <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 mb-2"
+              >
+                <div>
+                  <label class="text-xs sm:text-sm font-semibold"
+                    >Machine Wear &amp; Materials Decay (€ / hr)</label
+                  >
+                  <p class="text-xs text-slate-500 dark:text-slate-400">
+                    Amortizes P2S hardware + nozzles, PTFE, PEI plate, lube, IPA
+                    &amp; silica
+                  </p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <input
+                    type="number"
+                    id="wear-rate"
+                    min="0"
+                    step="0.01"
+                    value="0.35"
+                    oninput="
+                      saveSettings();
+                      recalculate();
+                    "
+                    class="w-24 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-right focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                  />
+                  <button
+                    type="button"
+                    onclick="toggleWearHelper()"
+                    class="text-xs font-medium text-bambu-600 dark:text-bambu-500 hover:underline px-2 py-1"
+                  >
+                    Helper
+                  </button>
+                </div>
+              </div>
+
+              <!-- Expandable Wear & Depreciation Calculator Helper -->
+              <div
+                id="wear-helper"
+                class="hidden mt-3 p-3.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 text-xs space-y-3"
+              >
+                <div class="font-semibold text-amber-900 dark:text-amber-300">
+                  P2S Amortization &amp; Maintenance Decay Estimator
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1"
+                      >Printer Value (€)</label
+                    >
+                    <input
+                      type="number"
+                      id="helper-printer-price"
+                      value="750"
+                      oninput="calcWearHelper()"
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1"
+                      >Lifespan (Hours)</label
+                    >
+                    <input
+                      type="number"
+                      id="helper-lifespan"
+                      value="2500"
+                      oninput="calcWearHelper()"
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1"
+                      >Consumables (€/hr)</label
+                    >
+                    <input
+                      type="number"
+                      id="helper-consumables"
+                      step="0.01"
+                      value="0.05"
+                      oninput="calcWearHelper()"
+                      class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                </div>
+                <div class="flex items-center justify-between pt-1">
+                  <span class="text-slate-600 dark:text-slate-400"
+                    >Calculated rate:
+                    <strong id="helper-result">€0.35/hr</strong></span
+                  >
+                  <button
+                    type="button"
+                    onclick="applyWearHelper()"
+                    class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition"
+                  >
+                    Apply Rate
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 4: Hardware Extras, Active Time & Failure Buffer -->
+          <div
+            class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200 dark:border-slate-800 space-y-5"
+          >
+            <h2 class="text-base font-bold flex items-center gap-2">
+              <span
+                class="w-6 h-6 rounded-lg bg-bambu-500/10 text-bambu-600 dark:text-bambu-500 flex items-center justify-center text-xs font-extrabold"
+                >4</span
+              >
+              Magnets, Extras, Active Labor &amp; Risk Buffer
+            </h2>
+
+            <!-- Neodymium Magnets Quick Steppers -->
+            <div>
+              <div
+                class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5"
+              >
+                Post-Print Hardware &amp; Consumables
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                <!-- 8x3 mm Magnets -->
+                <div
+                  class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div class="text-xs font-bold">8×3 mm Magnets</div>
+                    <div
+                      class="flex items-center gap-1 mt-1 text-xs text-slate-500 dark:text-slate-400"
+                    >
+                      <span>€</span>
+                      <input
+                        type="number"
+                        id="mag8-price"
+                        step="0.01"
+                        min="0"
+                        value="0.08"
+                        oninput="
+                          saveSettings();
+                          recalculate();
+                        "
+                        class="w-14 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+                      />
+                      <span>each</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onclick="stepInput('mag8-qty', -1)"
+                      class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-base hover:bg-slate-100 active:scale-95 transition"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      id="mag8-qty"
+                      min="0"
+                      value="0"
+                      oninput="recalculate()"
+                      class="w-11 text-center font-bold text-sm bg-transparent"
+                    />
+                    <button
+                      type="button"
+                      onclick="stepInput('mag8-qty', 1)"
+                      class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-base hover:bg-slate-100 active:scale-95 transition"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 6x2 mm Magnets -->
+                <div
+                  class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div class="text-xs font-bold">6×2 mm Magnets</div>
+                    <div
+                      class="flex items-center gap-1 mt-1 text-xs text-slate-500 dark:text-slate-400"
+                    >
+                      <span>€</span>
+                      <input
+                        type="number"
+                        id="mag6-price"
+                        step="0.01"
+                        min="0"
+                        value="0.05"
+                        oninput="
+                          saveSettings();
+                          recalculate();
+                        "
+                        class="w-14 px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"
+                      />
+                      <span>each</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onclick="stepInput('mag6-qty', -1)"
+                      class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-base hover:bg-slate-100 active:scale-95 transition"
+                    >
+                      −
+                    </button>
+                    <input
+                      type="number"
+                      id="mag6-qty"
+                      min="0"
+                      value="0"
+                      oninput="recalculate()"
+                      class="w-11 text-center font-bold text-sm bg-transparent"
+                    />
+                    <button
+                      type="button"
+                      onclick="stepInput('mag6-qty', 1)"
+                      class="w-9 h-9 rounded-xl bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 font-bold text-base hover:bg-slate-100 active:scale-95 transition"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Custom Extra Consumables (Glue, Screws, Silicone, Inserts) -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div class="sm:col-span-2">
+                  <label
+                    class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                    >Other Hardware / Glue / Silicone Note</label
+                  >
+                  <input
+                    type="text"
+                    id="extra-note"
+                    placeholder="e.g., Gel superglue, M3 screws, RTV-2 silicone"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                  />
+                </div>
+                <div>
+                  <label
+                    class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                    >Extras Cost (€)</label
+                  >
+                  <input
+                    type="number"
+                    id="extra-cost"
+                    min="0"
+                    step="0.05"
+                    value="0"
+                    oninput="recalculate()"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Hands-On Labor / Opportunity Cost -->
+            <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+              <div class="flex items-center justify-between mb-2">
+                <div
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                >
+                  Your Active Hands-On Time (Opportunity Cost)
+                </div>
+                <div class="flex gap-1">
+                  <button
+                    type="button"
+                    onclick="setLaborRate(0)"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Hobby (€0)
+                  </button>
+                  <button
+                    type="button"
+                    onclick="setLaborRate(12)"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    €12/hr
+                  </button>
+                  <button
+                    type="button"
+                    onclick="setLaborRate(20)"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    €20/hr
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label
+                    class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                    >Active Prep &amp; Finishing (min)</label
+                  >
+                  <input
+                    type="number"
+                    id="active-minutes"
+                    min="0"
+                    value="10"
+                    oninput="recalculate()"
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                  />
+                </div>
+                <div>
+                  <label
+                    class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                    >Your Hourly Value (€ / hr)</label
+                  >
+                  <input
+                    type="number"
+                    id="labor-rate"
+                    min="0"
+                    step="1"
+                    value="0"
+                    oninput="
+                      saveSettings();
+                      recalculate();
+                    "
+                    class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Failure / Scrap Risk Buffer -->
+            <div class="border-t border-slate-200 dark:border-slate-800 pt-4">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs font-semibold"
+                  >Failure / Prototype Risk Buffer:
+                  <span
+                    id="buffer-label"
+                    class="text-bambu-600 dark:text-bambu-500"
+                    >5%</span
+                  ></label
+                >
+                <div class="flex gap-1">
+                  <button
+                    type="button"
+                    onclick="setBuffer(0)"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    0%
+                  </button>
+                  <button
+                    type="button"
+                    onclick="setBuffer(5)"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    5%
+                  </button>
+                  <button
+                    type="button"
+                    onclick="setBuffer(10)"
+                    class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700"
+                  >
+                    10%
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                id="failure-buffer"
+                min="0"
+                max="25"
+                step="1"
+                value="5"
+                oninput="
+                  saveSettings();
+                  recalculate();
+                "
+                class="w-full accent-bambu-500 cursor-pointer"
+              />
+              <p class="text-[11px] text-slate-400 mt-1">
+                Applied to filament + electricity to cover occasional failed
+                prints or test fits.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Sticky Live Cost Breakdown & Save Card (5 cols on desktop) -->
+        <div class="lg:col-span-5 lg:sticky lg:top-20 space-y-4">
+          <div
+            class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 shadow-md border border-slate-200 dark:border-slate-800"
+          >
+            <div class="flex items-start justify-between gap-2 mb-4">
+              <div>
+                <span
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-400"
+                  >True Total Print Cost</span
+                >
+                <div
+                  id="total-cost-display"
+                  class="text-4xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white mt-0.5"
+                >
+                  €0.00
+                </div>
+              </div>
+              <div class="text-right">
+                <span
+                  class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-bambu-500/10 text-bambu-600 dark:text-bambu-500"
+                >
+                  <span id="summary-grams">0</span>g total
+                </span>
+                <div
+                  id="summary-kwh"
+                  class="text-xs text-slate-500 dark:text-slate-400 mt-1.5"
+                >
+                  0.00 kWh
+                </div>
+              </div>
+            </div>
+
+            <!-- Retail Savings / Net Margin Callout (Visible when Retail Value > 0) -->
+            <div
+              id="value-comparison-box"
+              class="hidden mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-center justify-between text-xs"
+            >
+              <span class="font-medium text-emerald-900 dark:text-emerald-300"
+                >Net Savings / Margin vs Retail:</span
+              >
+              <span
+                id="value-diff-display"
+                class="font-bold text-sm text-emerald-700 dark:text-emerald-400"
+                >+€0.00</span
+              >
+            </div>
+
+            <!-- Visual Stacked Cost Distribution Bar -->
+            <div class="mb-5">
+              <div
+                class="h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex gap-0.5"
+                id="breakdown-bar"
+              >
+                <!-- Colored segments updated dynamically -->
+              </div>
+            </div>
+
+            <!-- Detailed Line-by-Line Cost Breakdown -->
+            <div
+              class="space-y-2.5 text-sm border-t border-slate-100 dark:border-slate-800 pt-4"
+            >
+              <div class="flex items-center justify-between">
+                <span
+                  class="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-bambu-500"></span>
+                  Filament Plastic
+                </span>
+                <span class="font-semibold"
+                  ><span id="cost-filament">€0.00</span>
+                  <span
+                    id="pct-filament"
+                    class="text-xs text-slate-400 font-normal"
+                    >(0%)</span
+                  ></span
+                >
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span
+                  class="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  Electricity (<span id="detail-kwh">0.00</span> kWh)
+                </span>
+                <span class="font-semibold"
+                  ><span id="cost-electricity">€0.00</span>
+                  <span
+                    id="pct-electricity"
+                    class="text-xs text-slate-400 font-normal"
+                    >(0%)</span
+                  ></span
+                >
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span
+                  class="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                  Machine Wear &amp; Decay
+                </span>
+                <span class="font-semibold"
+                  ><span id="cost-wear">€0.00</span>
+                  <span id="pct-wear" class="text-xs text-slate-400 font-normal"
+                    >(0%)</span
+                  ></span
+                >
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span
+                  class="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                  Magnets &amp; Extras
+                </span>
+                <span class="font-semibold"
+                  ><span id="cost-extras">€0.00</span>
+                  <span
+                    id="pct-extras"
+                    class="text-xs text-slate-400 font-normal"
+                    >(0%)</span
+                  ></span
+                >
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span
+                  class="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
+                  Active Hands-On Labor
+                </span>
+                <span class="font-semibold"
+                  ><span id="cost-labor">€0.00</span>
+                  <span
+                    id="pct-labor"
+                    class="text-xs text-slate-400 font-normal"
+                    >(0%)</span
+                  ></span
+                >
+              </div>
+
+              <div class="flex items-center justify-between">
+                <span
+                  class="flex items-center gap-2 text-slate-600 dark:text-slate-300"
+                >
+                  <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+                  Failure Risk Buffer (<span id="detail-buffer-pct">5</span>%)
+                </span>
+                <span class="font-semibold"
+                  ><span id="cost-buffer">€0.00</span>
+                  <span
+                    id="pct-buffer"
+                    class="text-xs text-slate-400 font-normal"
+                    >(0%)</span
+                  ></span
+                >
+              </div>
+            </div>
+
+            <!-- Auto-Deduct Inventory Option & Log CTA -->
+            <div
+              class="mt-5 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3"
+            >
+              <label
+                class="flex items-center gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none"
+              >
+                <input
+                  type="checkbox"
+                  id="auto-deduct-grams"
+                  checked
+                  class="w-4 h-4 rounded accent-bambu-500"
+                />
+                <span
+                  >Deduct used grams from spool remaining balance on save</span
+                >
+              </label>
+
+              <button
+                onclick="savePrintToLedger()"
+                class="w-full py-3.5 px-4 rounded-xl bg-bambu-500 hover:bg-bambu-600 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-bambu-500/20 transition flex items-center justify-center gap-2"
+              >
+                <svg
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M5 13l4 4L19 7"
+                  />
+                </svg>
+                Save Print to Ledger
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: SPOOL INVENTORY ==================== -->
+      <section id="view-spools" class="hidden space-y-6">
+        <div
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+        >
+          <div>
+            <h2 class="text-lg font-bold">Filament Spool Inventory</h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+              Pre-loaded with your Bambu Lab P2S Combo spools. Edit prices
+              (€/kg) or add new rolls.
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <button
+              onclick="resetDefaultSpools()"
+              class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              Restore Defaults
+            </button>
+            <button
+              onclick="openSpoolModal()"
+              class="px-4 py-2.5 rounded-xl bg-bambu-500 hover:bg-bambu-600 text-white text-xs font-bold shadow-sm transition"
+            >
+              + Add Spool
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="spool-grid"
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"
+        >
+          <!-- Spool cards rendered here -->
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: PRINT LEDGER & BACKUP ==================== -->
+      <section id="view-history" class="hidden space-y-6">
+        <!-- Cumulative Stats Strip -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+          >
+            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              Logged Prints
+            </div>
+            <div id="stat-total-prints" class="text-2xl font-extrabold mt-1">
+              0
+            </div>
+          </div>
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+          >
+            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              Cumulative True Spend
+            </div>
+            <div
+              id="stat-total-spend"
+              class="text-2xl font-extrabold text-bambu-600 dark:text-bambu-500 mt-1"
+            >
+              €0.00
+            </div>
+          </div>
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+          >
+            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              Total Plastic Used
+            </div>
+            <div id="stat-total-kg" class="text-2xl font-extrabold mt-1">
+              0.00 kg
+            </div>
+          </div>
+          <div
+            class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
+          >
+            <div class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              Total Machine Hours
+            </div>
+            <div id="stat-total-hours" class="text-2xl font-extrabold mt-1">
+              0.0 hrs
+            </div>
+          </div>
+        </div>
+
+        <!-- Ledger Controls & Export/Import -->
+        <div
+          class="bg-white dark:bg-slate-900 p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4"
+        >
+          <div
+            class="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div class="relative flex-1 max-w-md">
+              <input
+                type="text"
+                id="history-search"
+                placeholder="Search logged prints..."
+                oninput="renderHistory()"
+                class="w-full pl-9 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-bambu-500"
+              />
+              <svg
+                class="w-4 h-4 text-slate-400 absolute left-3 top-3"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+              >
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="M21 21l-4.35-4.35"></path>
+              </svg>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                onclick="exportCSV()"
+                class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition"
+              >
+                Export CSV
+              </button>
+              <button
+                onclick="exportJSON()"
+                class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition"
+              >
+                Backup JSON
+              </button>
+              <label
+                class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold cursor-pointer transition"
+              >
+                Restore JSON
+                <input
+                  type="file"
+                  accept=".json"
+                  class="hidden"
+                  onchange="importJSON(event)"
+                />
+              </label>
+            </div>
+          </div>
+
+          <!-- History List -->
+          <div id="history-list" class="space-y-3">
+            <!-- Logged print cards rendered here -->
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Mobile Bottom Cost Summary Bar (Visible only on mobile/tablet when on Calculator tab) -->
+    <div
+      id="mobile-sticky-bar"
+      class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-3 shadow-lg"
+    >
+      <div class="max-w-xl mx-auto flex items-center justify-between gap-3">
+        <div>
+          <div
+            class="text-[11px] font-medium text-slate-500 dark:text-slate-400"
+          >
+            True Print Cost (<span id="mbar-grams">0</span>g)
+          </div>
+          <div
+            id="mbar-total"
+            class="text-2xl font-extrabold text-slate-900 dark:text-white leading-tight"
+          >
+            €0.00
+          </div>
+        </div>
+        <button
+          onclick="savePrintToLedger()"
+          class="px-5 py-3 rounded-xl bg-bambu-500 hover:bg-bambu-600 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md shadow-bambu-500/20 transition"
+        >
+          Save to Ledger
+        </button>
+      </div>
+    </div>
+
+    <!-- Add / Edit Spool Modal -->
+    <div
+      id="spool-modal"
+      class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+    >
+      <div
+        class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-2xl space-y-4"
+      >
+        <div class="flex items-center justify-between">
+          <h3 id="spool-modal-title" class="text-base font-bold">
+            Add Filament Spool
+          </h3>
+          <button
+            onclick="closeSpoolModal()"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+          >
+            ✕
+          </button>
+        </div>
+        <input type="hidden" id="edit-spool-id" />
+        <div class="space-y-3">
+          <div>
+            <label
+              class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+              >Spool Name &amp; Color</label
+            >
+            <input
+              type="text"
+              id="spool-name"
+              placeholder="e.g., Bambu PETG Matte — Black"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+            />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label
+                class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                >Material Type</label
+              >
+              <select
+                id="spool-material"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+              >
+                <option value="PLA Pure">PLA Pure</option>
+                <option value="PLA Basic">PLA Basic</option>
+                <option value="PLA Matte">PLA Matte</option>
+                <option value="PETG Matte">PETG Matte</option>
+                <option value="PETG Basic">PETG Basic</option>
+                <option value="PETG HF">PETG HF</option>
+                <option value="TPU">TPU</option>
+                <option value="ASA / ABS">ASA / ABS</option>
+                <option value="Support">Support Interface</option>
+              </select>
+            </div>
+            <div>
+              <label
+                class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                >Swatch Color</label
+              >
+              <input
+                type="color"
+                id="spool-color"
+                value="#1e293b"
+                class="w-full h-10 p-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer"
+              />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label
+                class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                >Cost (€/kg)</label
+              >
+              <input
+                type="number"
+                id="spool-price"
+                step="0.01"
+                min="0"
+                value="19.99"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label
+                class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                >Spool Size (g)</label
+              >
+              <input
+                type="number"
+                id="spool-weight"
+                step="50"
+                min="100"
+                value="1000"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+              />
+            </div>
+            <div>
+              <label
+                class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1"
+                >Remaining (g)</label
+              >
+              <input
+                type="number"
+                id="spool-remaining"
+                step="1"
+                min="0"
+                value="1000"
+                class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm"
+              />
+            </div>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            onclick="closeSpoolModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+          >
+            Cancel
+          </button>
+          <button
+            onclick="saveSpoolFromModal()"
+            class="px-5 py-2.5 rounded-xl bg-bambu-500 hover:bg-bambu-600 text-white text-xs font-bold"
+          >
+            Save Spool
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // ==================== STATE & STORAGE KEYS ====================
+      const STORAGE_KEYS = {
+        SPOOLS: "bambu_p2s_spools_v1",
+        HISTORY: "bambu_p2s_history_v1",
+        SETTINGS: "bambu_p2s_settings_v1",
+        THEME: "bambu_p2s_theme_v1",
+      };
+
+      // Default Bambu Lab P2S Combo Spool Inventory
+      const DEFAULT_SPOOLS = [
+        {
+          id: "sp-1",
+          name: "PETG Matte — Black",
+          material: "PETG Matte",
+          color: "#1e293b",
+          pricePerKg: 21.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-2",
+          name: "PETG Matte — White",
+          material: "PETG Matte",
+          color: "#f8fafc",
+          pricePerKg: 21.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-3",
+          name: "PETG Matte — Gray",
+          material: "PETG Matte",
+          color: "#94a3b8",
+          pricePerKg: 21.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-4",
+          name: "PETG Basic — Black",
+          material: "PETG Basic",
+          color: "#0f172a",
+          pricePerKg: 19.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-5",
+          name: "PETG Basic — Dark Beige",
+          material: "PETG Basic",
+          color: "#a89f91",
+          pricePerKg: 19.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-6",
+          name: "PLA Pure — White",
+          material: "PLA Pure",
+          color: "#ffffff",
+          pricePerKg: 17.99,
+          totalGrams: 1000,
+          remainingGrams: 987,
+        },
+        {
+          id: "sp-7",
+          name: "PLA Pure — Cyan",
+          material: "PLA Pure",
+          color: "#06b6d4",
+          pricePerKg: 17.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-8",
+          name: "PLA Pure — Black",
+          material: "PLA Pure",
+          color: "#18181b",
+          pricePerKg: 17.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-9",
+          name: "PLA Pure — Yellow",
+          material: "PLA Pure",
+          color: "#facc15",
+          pricePerKg: 17.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-10",
+          name: "PLA Matte Refill — Dark Brown",
+          material: "PLA Matte",
+          color: "#5c4033",
+          pricePerKg: 16.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+        {
+          id: "sp-11",
+          name: "PLA Matte Refill — Desert Tan",
+          material: "PLA Matte",
+          color: "#d2b48c",
+          pricePerKg: 16.99,
+          totalGrams: 1000,
+          remainingGrams: 1000,
+        },
+      ];
+
+      let spools = [];
+      let history = [];
+      let activeFilamentRows = [];
+      let currentCalculation = {};
+
+      // ==================== INITIALIZATION ====================
+      function init() {
+        initTheme();
+        loadSpools();
+        loadHistory();
+        loadSettings();
+
+        // Start with one default filament row
+        activeFilamentRows = [
+          {
+            rowId: Date.now(),
+            spoolId: spools[0]?.id || "",
+            grams: 45,
+            customPrice: null,
+          },
+        ];
+        renderFilamentRows();
+        renderSpoolGrid();
+        renderHistory();
+        updateBadges();
+        recalculate();
+      }
+
+      // ==================== THEME MANAGEMENT ====================
+      function initTheme() {
+        const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME);
+        if (
+          savedTheme === "dark" ||
+          (!savedTheme &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches)
+        ) {
+          document.documentElement.classList.add("dark");
+        }
+      }
+
+      function toggleTheme() {
+        const isDark = document.documentElement.classList.toggle("dark");
+        localStorage.setItem(STORAGE_KEYS.THEME, isDark ? "dark" : "light");
+      }
+
+      // ==================== TAB NAVIGATION ====================
+      function switchTab(tabName) {
+        const tabs = ["calculator", "spools", "history"];
+        tabs.forEach((t) => {
+          document
+            .getElementById(`view-${t}`)
+            .classList.toggle("hidden", t !== tabName);
+
+          // Desktop nav styling
+          const dNav = document.getElementById(`nav-${t}`);
+          if (t === tabName) {
+            dNav.className =
+              "px-3.5 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition";
+          } else {
+            dNav.className =
+              "px-3.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition";
+          }
+
+          // Mobile nav styling
+          const mNav = document.getElementById(`mnav-${t}`);
+          if (t === tabName) {
+            mNav.className = "py-3 text-center tab-active";
+          } else {
+            mNav.className =
+              "py-3 text-center text-slate-500 dark:text-slate-400";
+          }
+        });
+
+        // Only show mobile sticky cost bar on Calculator tab
+        document
+          .getElementById("mobile-sticky-bar")
+          .classList.toggle("hidden", tabName !== "calculator");
+      }
+
+      // ==================== SETTINGS PERSISTENCE ====================
+      function loadSettings() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS));
+          if (!saved) return;
+          if (saved.printerWatts !== undefined)
+            document.getElementById("printer-watts").value = saved.printerWatts;
+          if (saved.kwhRate !== undefined)
+            document.getElementById("kwh-rate").value = saved.kwhRate;
+          if (saved.wearRate !== undefined)
+            document.getElementById("wear-rate").value = saved.wearRate;
+          if (saved.mag8Price !== undefined)
+            document.getElementById("mag8-price").value = saved.mag8Price;
+          if (saved.mag6Price !== undefined)
+            document.getElementById("mag6-price").value = saved.mag6Price;
+          if (saved.laborRate !== undefined)
+            document.getElementById("labor-rate").value = saved.laborRate;
+          if (saved.failureBuffer !== undefined)
+            document.getElementById("failure-buffer").value =
+              saved.failureBuffer;
+        } catch (e) {
+          console.error("Failed to load settings:", e);
+        }
+      }
+
+      function saveSettings() {
+        const settings = {
+          printerWatts:
+            parseFloat(document.getElementById("printer-watts").value) || 110,
+          kwhRate: parseFloat(document.getElementById("kwh-rate").value) || 0.2,
+          wearRate:
+            parseFloat(document.getElementById("wear-rate").value) || 0.35,
+          mag8Price:
+            parseFloat(document.getElementById("mag8-price").value) || 0.08,
+          mag6Price:
+            parseFloat(document.getElementById("mag6-price").value) || 0.05,
+          laborRate:
+            parseFloat(document.getElementById("labor-rate").value) || 0,
+          failureBuffer:
+            parseFloat(document.getElementById("failure-buffer").value) || 0,
+        };
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+      }
+
+      // ==================== MULTI-SPOOL FILAMENT ROWS ====================
+      function addFilamentRow() {
+        const defaultSpool = spools[0]?.id || "";
+        activeFilamentRows.push({
+          rowId: Date.now() + Math.random(),
+          spoolId: defaultSpool,
+          grams: 20,
+          customPrice: null,
+        });
+        renderFilamentRows();
+        recalculate();
+      }
+
+      function removeFilamentRow(rowId) {
+        if (activeFilamentRows.length <= 1) return;
+        activeFilamentRows = activeFilamentRows.filter(
+          (r) => r.rowId !== rowId,
+        );
+        renderFilamentRows();
+        recalculate();
+      }
+
+      function updateFilamentRow(rowId, field, value) {
+        const row = activeFilamentRows.find((r) => r.rowId === rowId);
+        if (!row) return;
+        if (field === "spoolId") {
+          row.spoolId = value;
+          row.customPrice = null;
+          renderFilamentRows();
+        } else if (field === "grams") {
+          row.grams = Math.max(0, parseFloat(value) || 0);
+          // Update inline sub-cost badge without re-rendering input focus
+          const spool = spools.find((s) => s.id === row.spoolId);
+          const pricePerKg =
+            row.spoolId === "custom"
+              ? row.customPrice || 0
+              : spool
+                ? spool.pricePerKg
+                : 0;
+          const subCost = (row.grams / 1000) * pricePerKg;
+          const badge = document.getElementById(`row-subcost-${rowId}`);
+          if (badge) badge.textContent = formatEuro(subCost);
+        } else if (field === "customPrice") {
+          row.customPrice = Math.max(0, parseFloat(value) || 0);
+          const subCost = (row.grams / 1000) * row.customPrice;
+          const badge = document.getElementById(`row-subcost-${rowId}`);
+          if (badge) badge.textContent = formatEuro(subCost);
+        }
+        recalculate();
+      }
+
+      function renderFilamentRows() {
+        const container = document.getElementById("filament-rows");
+        container.innerHTML = activeFilamentRows
+          .map((row, idx) => {
+            const selectedSpool = spools.find((s) => s.id === row.spoolId);
+            const isCustom = row.spoolId === "custom";
+            const pricePerKg = isCustom
+              ? row.customPrice || 20
+              : selectedSpool
+                ? selectedSpool.pricePerKg
+                : 0;
+            const subCost = (row.grams / 1000) * pricePerKg;
+            const swatchColor = selectedSpool ? selectedSpool.color : "#64748b";
+
+            const optionsHtml =
+              spools
+                .map(
+                  (s) =>
+                    `<option value="${s.id}" ${s.id === row.spoolId ? "selected" : ""}>${escapeHtml(s.name)} (€${s.pricePerKg.toFixed(2)}/kg • ${Math.round(s.remainingGrams)}g left)</option>`,
+                )
+                .join("") +
+              `<option value="custom" ${isCustom ? "selected" : ""}>Custom Spool (€/kg)...</option>`;
+
+            return `
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full border border-slate-300 dark:border-slate-600 shrink-0" style="background-color: ${swatchColor}"></span>
+              <select onchange="updateFilamentRow(${row.rowId}, 'spoolId', this.value)"
+                class="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-bambu-500">
+                ${optionsHtml}
+              </select>
+              ${
+                activeFilamentRows.length > 1
+                  ? `
+                <button type="button" onclick="removeFilamentRow(${row.rowId})" aria-label="Remove spool"
+                  class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition">
+                  ✕
+                </button>
+              `
+                  : ""
+              }
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-center">
+              <div>
+                <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">Weight Used (g)</label>
+                <input type="number" min="0" step="0.1" value="${row.grams}"
+                  oninput="updateFilamentRow(${row.rowId}, 'grams', this.value)"
+                  class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500" />
+              </div>
+
+              ${
+                isCustom
+                  ? `
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-0.5">Spool Price (€/kg)</label>
+                  <input type="number" min="0" step="0.01" value="${row.customPrice ?? 20}"
+                    oninput="updateFilamentRow(${row.rowId}, 'customPrice', this.value)"
+                    class="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-bambu-500" />
+                </div>
+              `
+                  : `
+                <div class="text-xs text-slate-500 dark:text-slate-400 pt-3">
+                  Rate: <strong class="text-slate-700 dark:text-slate-200">€${pricePerKg.toFixed(2)}/kg</strong>
+                </div>
+              `
+              }
+
+              <div class="col-span-2 sm:col-span-1 flex sm:flex-col items-center sm:items-end justify-between sm:justify-center pt-1 sm:pt-3 border-t sm:border-t-0 border-slate-200/70 dark:border-slate-700/70">
+                <span class="text-[11px] text-slate-400">Spool Sub-Cost</span>
+                <span id="row-subcost-${row.rowId}" class="text-sm font-bold text-bambu-600 dark:text-bambu-500">${formatEuro(subCost)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+          })
+          .join("");
+      }
+
+      // ==================== CORE COST CALCULATION ====================
+      function recalculate() {
+        // 1. Multi-spool filament total
+        let totalGrams = 0;
+        let filamentCost = 0;
+        const usedSpoolsSummary = [];
+
+        activeFilamentRows.forEach((row) => {
+          const g = Math.max(0, parseFloat(row.grams) || 0);
+          const spool = spools.find((s) => s.id === row.spoolId);
+          const pricePerKg =
+            row.spoolId === "custom"
+              ? parseFloat(row.customPrice) || 0
+              : spool
+                ? spool.pricePerKg
+                : 0;
+          const subCost = (g / 1000) * pricePerKg;
+          totalGrams += g;
+          filamentCost += subCost;
+          if (g > 0) {
+            usedSpoolsSummary.push({
+              spoolId: row.spoolId,
+              name:
+                row.spoolId === "custom"
+                  ? "Custom Filament"
+                  : spool
+                    ? spool.name
+                    : "Unknown",
+              grams: g,
+              cost: subCost,
+            });
+          }
+        });
+
+        // 2. Runtime & Electricity
+        const hours = Math.max(
+          0,
+          parseFloat(document.getElementById("print-hours").value) || 0,
+        );
+        const mins = Math.max(
+          0,
+          parseFloat(document.getElementById("print-minutes").value) || 0,
+        );
+        const totalHours = hours + mins / 60;
+
+        const baseWatts = Math.max(
+          0,
+          parseFloat(document.getElementById("printer-watts").value) || 0,
+        );
+        const amsDrying = document.getElementById("ams-drying").checked;
+        const effectiveWatts = baseWatts + (amsDrying ? 120 : 0);
+        const kwhRate = Math.max(
+          0,
+          parseFloat(document.getElementById("kwh-rate").value) || 0,
+        );
+
+        const totalKwh = (effectiveWatts / 1000) * totalHours;
+        const electricityCost = totalKwh * kwhRate;
+
+        // 3. Machine Wear & Materials Decay
+        const wearRate = Math.max(
+          0,
+          parseFloat(document.getElementById("wear-rate").value) || 0,
+        );
+        const wearCost = totalHours * wearRate;
+
+        // 4. Hardware & Extras (Magnets + Custom)
+        const mag8Qty = Math.max(
+          0,
+          parseInt(document.getElementById("mag8-qty").value) || 0,
+        );
+        const mag8Price = Math.max(
+          0,
+          parseFloat(document.getElementById("mag8-price").value) || 0,
+        );
+        const mag6Qty = Math.max(
+          0,
+          parseInt(document.getElementById("mag6-qty").value) || 0,
+        );
+        const mag6Price = Math.max(
+          0,
+          parseFloat(document.getElementById("mag6-price").value) || 0,
+        );
+        const extraCostCustom = Math.max(
+          0,
+          parseFloat(document.getElementById("extra-cost").value) || 0,
+        );
+        const extrasCost =
+          mag8Qty * mag8Price + mag6Qty * mag6Price + extraCostCustom;
+
+        // 5. Active Hands-On Labor
+        const activeMins = Math.max(
+          0,
+          parseFloat(document.getElementById("active-minutes").value) || 0,
+        );
+        const laborRate = Math.max(
+          0,
+          parseFloat(document.getElementById("labor-rate").value) || 0,
+        );
+        const laborCost = (activeMins / 60) * laborRate;
+
+        // 6. Failure / Prototype Risk Buffer (applied to material + electricity)
+        const bufferPct = Math.max(
+          0,
+          parseFloat(document.getElementById("failure-buffer").value) || 0,
+        );
+        document.getElementById("buffer-label").textContent = `${bufferPct}%`;
+        document.getElementById("detail-buffer-pct").textContent = bufferPct;
+        const bufferCost = (filamentCost + electricityCost) * (bufferPct / 100);
+
+        // Grand Total
+        const totalCost =
+          filamentCost +
+          electricityCost +
+          wearCost +
+          extrasCost +
+          laborCost +
+          bufferCost;
+
+        // Store snapshot for saving
+        currentCalculation = {
+          totalGrams,
+          totalHours,
+          totalKwh,
+          filamentCost,
+          electricityCost,
+          wearCost,
+          extrasCost,
+          laborCost,
+          bufferCost,
+          totalCost,
+          usedSpoolsSummary,
+          mag8Qty,
+          mag6Qty,
+        };
+
+        // Update UI Numbers
+        document.getElementById("total-cost-display").textContent =
+          formatEuro(totalCost);
+        document.getElementById("mbar-total").textContent =
+          formatEuro(totalCost);
+        document.getElementById("summary-grams").textContent = totalGrams
+          .toFixed(1)
+          .replace(/\.0$/, "");
+        document.getElementById("mbar-grams").textContent = totalGrams
+          .toFixed(1)
+          .replace(/\.0$/, "");
+        document.getElementById("summary-kwh").textContent =
+          `${totalKwh.toFixed(2)} kWh`;
+        document.getElementById("detail-kwh").textContent = totalKwh.toFixed(2);
+
+        // Breakdown values & percentages
+        const safeTotal = totalCost > 0 ? totalCost : 1;
+        const items = [
+          { key: "filament", val: filamentCost, color: "bg-bambu-500" },
+          { key: "electricity", val: electricityCost, color: "bg-amber-500" },
+          { key: "wear", val: wearCost, color: "bg-indigo-500" },
+          { key: "extras", val: extrasCost, color: "bg-rose-500" },
+          { key: "labor", val: laborCost, color: "bg-cyan-500" },
+          { key: "buffer", val: bufferCost, color: "bg-slate-400" },
+        ];
+
+        let barHtml = "";
+        items.forEach((item) => {
+          const pct =
+            totalCost > 0 ? Math.round((item.val / safeTotal) * 100) : 0;
+          document.getElementById(`cost-${item.key}`).textContent = formatEuro(
+            item.val,
+          );
+          document.getElementById(`pct-${item.key}`).textContent = `(${pct}%)`;
+          if (item.val > 0) {
+            barHtml += `<div class="${item.color} h-full transition-all duration-300" style="width: ${(item.val / safeTotal) * 100}%"></div>`;
+          }
+        });
+        document.getElementById("breakdown-bar").innerHTML = barHtml;
+
+        // Retail Value / Net Savings Comparison
+        const retailVal = parseFloat(
+          document.getElementById("retail-value").value,
+        );
+        const compBox = document.getElementById("value-comparison-box");
+        if (!isNaN(retailVal) && retailVal > 0) {
+          const diff = retailVal - totalCost;
+          compBox.classList.remove("hidden");
+          const diffEl = document.getElementById("value-diff-display");
+          diffEl.textContent = `${diff >= 0 ? "+" : ""}${formatEuro(diff)}`;
+          diffEl.className =
+            diff >= 0
+              ? "font-bold text-sm text-emerald-700 dark:text-emerald-400"
+              : "font-bold text-sm text-rose-600 dark:text-rose-400";
+        } else {
+          compBox.classList.add("hidden");
+        }
+      }
+
+      // ==================== HELPER CONTROLS ====================
+      function stepInput(id, delta) {
+        const el = document.getElementById(id);
+        const next = Math.max(0, (parseInt(el.value) || 0) + delta);
+        el.value = next;
+        recalculate();
+      }
+
+      function setLaborRate(rate) {
+        document.getElementById("labor-rate").value = rate;
+        saveSettings();
+        recalculate();
+      }
+
+      function setBuffer(pct) {
+        document.getElementById("failure-buffer").value = pct;
+        saveSettings();
+        recalculate();
+      }
+
+      function toggleWearHelper() {
+        document.getElementById("wear-helper").classList.toggle("hidden");
+        calcWearHelper();
+      }
+
+      function calcWearHelper() {
+        const price =
+          parseFloat(document.getElementById("helper-printer-price").value) ||
+          0;
+        const life = Math.max(
+          1,
+          parseFloat(document.getElementById("helper-lifespan").value) || 2500,
+        );
+        const cons =
+          parseFloat(document.getElementById("helper-consumables").value) || 0;
+        const total = price / life + cons;
+        document.getElementById("helper-result").textContent =
+          `€${total.toFixed(2)}/hr`;
+        return total;
+      }
+
+      function applyWearHelper() {
+        const rate = calcWearHelper();
+        document.getElementById("wear-rate").value = rate.toFixed(2);
+        saveSettings();
+        recalculate();
+        showToast(`Applied €${rate.toFixed(2)}/hr wear rate`);
+      }
+
+      function resetCalculator() {
+        document.getElementById("print-name").value = "";
+        document.getElementById("retail-value").value = "";
+        document.getElementById("print-hours").value = 1;
+        document.getElementById("print-minutes").value = 0;
+        document.getElementById("mag8-qty").value = 0;
+        document.getElementById("mag6-qty").value = 0;
+        document.getElementById("extra-note").value = "";
+        document.getElementById("extra-cost").value = 0;
+        document.getElementById("active-minutes").value = 5;
+        activeFilamentRows = [
+          {
+            rowId: Date.now(),
+            spoolId: spools[0]?.id || "",
+            grams: 25,
+            customPrice: null,
+          },
+        ];
+        renderFilamentRows();
+        recalculate();
+        showToast("Calculator reset");
+      }
+
+      // ==================== SPOOL INVENTORY CRUD ====================
+      function loadSpools() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.SPOOLS));
+          spools =
+            Array.isArray(saved) && saved.length > 0
+              ? saved
+              : JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
+        } catch (e) {
+          spools = JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
+        }
+      }
+
+      function saveSpoolsToStorage() {
+        localStorage.setItem(STORAGE_KEYS.SPOOLS, JSON.stringify(spools));
+        updateBadges();
+        renderFilamentRows();
+        renderSpoolGrid();
+        recalculate();
+      }
+
+      function resetDefaultSpools() {
+        spools = JSON.parse(JSON.stringify(DEFAULT_SPOOLS));
+        saveSpoolsToStorage();
+        showToast("Restored default Bambu P2S spools");
+      }
+
+      function openSpoolModal(spoolId = null) {
+        const modal = document.getElementById("spool-modal");
+        if (spoolId) {
+          const s = spools.find((x) => x.id === spoolId);
+          if (!s) return;
+          document.getElementById("spool-modal-title").textContent =
+            "Edit Filament Spool";
+          document.getElementById("edit-spool-id").value = s.id;
+          document.getElementById("spool-name").value = s.name;
+          document.getElementById("spool-material").value = s.material;
+          document.getElementById("spool-color").value = s.color;
+          document.getElementById("spool-price").value = s.pricePerKg;
+          document.getElementById("spool-weight").value = s.totalGrams;
+          document.getElementById("spool-remaining").value = s.remainingGrams;
+        } else {
+          document.getElementById("spool-modal-title").textContent =
+            "Add Filament Spool";
+          document.getElementById("edit-spool-id").value = "";
+          document.getElementById("spool-name").value = "";
+          document.getElementById("spool-material").value = "PETG Matte";
+          document.getElementById("spool-color").value = "#00ae42";
+          document.getElementById("spool-price").value = 21.99;
+          document.getElementById("spool-weight").value = 1000;
+          document.getElementById("spool-remaining").value = 1000;
+        }
+        modal.classList.remove("hidden");
+      }
+
+      function closeSpoolModal() {
+        document.getElementById("spool-modal").classList.add("hidden");
+      }
+
+      function saveSpoolFromModal() {
+        const id = document.getElementById("edit-spool-id").value;
+        const name =
+          document.getElementById("spool-name").value.trim() || "Unnamed Spool";
+        const material = document.getElementById("spool-material").value;
+        const color = document.getElementById("spool-color").value;
+        const pricePerKg = Math.max(
+          0,
+          parseFloat(document.getElementById("spool-price").value) || 0,
+        );
+        const totalGrams = Math.max(
+          1,
+          parseFloat(document.getElementById("spool-weight").value) || 1000,
+        );
+        const remainingGrams = Math.max(
+          0,
+          parseFloat(document.getElementById("spool-remaining").value) || 0,
+        );
+
+        if (id) {
+          const idx = spools.findIndex((s) => s.id === id);
+          if (idx !== -1) {
+            spools[idx] = {
+              id,
+              name,
+              material,
+              color,
+              pricePerKg,
+              totalGrams,
+              remainingGrams,
+            };
+          }
+          showToast("Spool updated");
+        } else {
+          spools.unshift({
+            id: "sp-" + Date.now(),
+            name,
+            material,
+            color,
+            pricePerKg,
+            totalGrams,
+            remainingGrams,
+          });
+          showToast("Spool added to inventory");
+        }
+        closeSpoolModal();
+        saveSpoolsToStorage();
+      }
+
+      function deleteSpool(id) {
+        if (spools.length <= 1) {
+          showToast("Keep at least one spool in inventory");
+          return;
+        }
+        spools = spools.filter((s) => s.id !== id);
+        activeFilamentRows.forEach((r) => {
+          if (r.spoolId === id) r.spoolId = spools[0].id;
+        });
+        saveSpoolsToStorage();
+        showToast("Spool removed");
+      }
+
+      function renderSpoolGrid() {
+        const grid = document.getElementById("spool-grid");
+        grid.innerHTML = spools
+          .map((s) => {
+            const pct = Math.min(
+              100,
+              Math.max(0, Math.round((s.remainingGrams / s.totalGrams) * 100)),
+            );
+            return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-5 h-5 rounded-full border border-slate-300 dark:border-slate-600 shrink-0 shadow-inner" style="background-color: ${s.color}"></span>
+                  <div class="truncate">
+                    <h3 class="text-sm font-bold truncate">${escapeHtml(s.name)}</h3>
+                    <span class="text-[11px] font-medium text-slate-400">${escapeHtml(s.material)}</span>
+                  </div>
+                </div>
+                <span class="text-sm font-extrabold text-bambu-600 dark:text-bambu-500 shrink-0">€${s.pricePerKg.toFixed(2)}/kg</span>
+              </div>
+
+              <!-- Remaining Filament Bar -->
+              <div class="mt-4">
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="text-slate-500 dark:text-slate-400">Remaining</span>
+                  <span class="font-semibold">${Math.round(s.remainingGrams)}g / ${s.totalGrams}g (${pct}%)</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div class="h-full bg-bambu-500 rounded-full transition-all" style="width: ${pct}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button onclick="openSpoolModal('${s.id}')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition">
+                Edit
+              </button>
+              <button onclick="deleteSpool('${s.id}')" class="px-3 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 text-xs font-semibold transition">
+                Delete
+              </button>
+            </div>
+          </div>
+        `;
+          })
+          .join("");
+      }
+
+      // ==================== PRINT HISTORY LEDGER ====================
+      function loadHistory() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY));
+          history = Array.isArray(saved) ? saved : [];
+        } catch (e) {
+          history = [];
+        }
+      }
+
+      function saveHistoryToStorage() {
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+        updateBadges();
+        renderHistory();
+      }
+
+      function savePrintToLedger() {
+        const nameInput = document.getElementById("print-name").value.trim();
+        const retailVal = parseFloat(
+          document.getElementById("retail-value").value,
+        );
+        const extraNote = document.getElementById("extra-note").value.trim();
+        const autoDeduct = document.getElementById("auto-deduct-grams").checked;
+
+        const entry = {
+          id: "pr-" + Date.now(),
+          date: new Date().toISOString(),
+          name: nameInput || `Print #${history.length + 1}`,
+          retailValue: !isNaN(retailVal) && retailVal > 0 ? retailVal : null,
+          extraNote,
+          ...currentCalculation,
+        };
+
+        // Deduct grams from spools if enabled
+        if (autoDeduct && entry.usedSpoolsSummary) {
+          entry.usedSpoolsSummary.forEach((used) => {
+            const spool = spools.find((s) => s.id === used.spoolId);
+            if (spool) {
+              spool.remainingGrams = Math.max(
+                0,
+                spool.remainingGrams - used.grams,
+              );
+            }
+          });
+          saveSpoolsToStorage();
+        }
+
+        history.unshift(entry);
+        saveHistoryToStorage();
+        showToast(`Saved "${entry.name}" (${formatEuro(entry.totalCost)})`);
+      }
+
+      function deleteHistoryItem(id) {
+        history = history.filter((h) => h.id !== id);
+        saveHistoryToStorage();
+        showToast("Print removed from ledger");
+      }
+
+      function renderHistory() {
+        const query = (
+          document.getElementById("history-search").value || ""
+        ).toLowerCase();
+        const filtered = history.filter(
+          (h) =>
+            h.name.toLowerCase().includes(query) ||
+            (h.usedSpoolsSummary || []).some((s) =>
+              s.name.toLowerCase().includes(query),
+            ),
+        );
+
+        // Cumulative stats
+        const totalPrints = history.length;
+        const totalSpend = history.reduce(
+          (acc, h) => acc + (h.totalCost || 0),
+          0,
+        );
+        const totalGrams = history.reduce(
+          (acc, h) => acc + (h.totalGrams || 0),
+          0,
+        );
+        const totalHours = history.reduce(
+          (acc, h) => acc + (h.totalHours || 0),
+          0,
+        );
+
+        document.getElementById("stat-total-prints").textContent = totalPrints;
+        document.getElementById("stat-total-spend").textContent =
+          formatEuro(totalSpend);
+        document.getElementById("stat-total-kg").textContent =
+          `${(totalGrams / 1000).toFixed(2)} kg`;
+        document.getElementById("stat-total-hours").textContent =
+          `${totalHours.toFixed(1)} hrs`;
+
+        const list = document.getElementById("history-list");
+        if (filtered.length === 0) {
+          list.innerHTML = `
+          <div class="text-center py-10 text-sm text-slate-400">
+            No logged prints yet. Calculate a print and tap <strong>Save Print to Ledger</strong> to track your costs!
+          </div>
+        `;
+          return;
+        }
+
+        list.innerHTML = filtered
+          .map((item) => {
+            const d = new Date(item.date);
+            const dateStr = d.toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "short",
+              year: "numeric",
+            });
+            const spoolsText =
+              (item.usedSpoolsSummary || [])
+                .map((s) => `${s.name} (${s.grams}g)`)
+                .join(" + ") || `${item.totalGrams}g`;
+            const savingsBadge = item.retailValue
+              ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">Saved ${formatEuro(item.retailValue - item.totalCost)}</span>`
+              : "";
+
+            return `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm truncate">${escapeHtml(item.name)}</span>
+                <span class="text-xs text-slate-400">• ${dateStr}</span>
+                ${savingsBadge}
+              </div>
+              <div class="text-xs text-slate-500 dark:text-slate-400 truncate">
+                ${escapeHtml(spoolsText)} • ${item.totalHours.toFixed(1)}h runtime • ${item.totalKwh.toFixed(2)} kWh
+              </div>
+              <div class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                <span>Plastic: ${formatEuro(item.filamentCost)}</span>
+                <span>Power: ${formatEuro(item.electricityCost)}</span>
+                <span>Wear: ${formatEuro(item.wearCost)}</span>
+                ${item.extrasCost > 0 ? `<span>Extras: ${formatEuro(item.extrasCost)}</span>` : ""}
+                ${item.laborCost > 0 ? `<span>Labor: ${formatEuro(item.laborCost)}</span>` : ""}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between sm:justify-end gap-3 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200 dark:border-slate-700 shrink-0">
+              <span class="text-lg font-extrabold text-slate-900 dark:text-white">${formatEuro(item.totalCost)}</span>
+              <button onclick="deleteHistoryItem('${item.id}')" aria-label="Delete log entry"
+                class="p-2 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition">
+                ✕
+              </button>
+            </div>
+          </div>
+        `;
+          })
+          .join("");
+      }
+
+      // ==================== EXPORT / IMPORT UTILITIES ====================
+      function exportCSV() {
+        if (history.length === 0) {
+          showToast("No logged prints to export");
+          return;
+        }
+        const headers = [
+          "Date",
+          "Print Name",
+          "Grams",
+          "Hours",
+          "kWh",
+          "Filament (€)",
+          "Electricity (€)",
+          "Wear (€)",
+          "Extras (€)",
+          "Labor (€)",
+          "Buffer (€)",
+          "Total Cost (€)",
+          "Retail Value (€)",
+        ];
+        const rows = history.map((h) => [
+          new Date(h.date).toISOString().split("T")[0],
+          `"${(h.name || "").replace(/"/g, '""')}"`,
+          h.totalGrams.toFixed(1),
+          h.totalHours.toFixed(2),
+          h.totalKwh.toFixed(3),
+          h.filamentCost.toFixed(2),
+          h.electricityCost.toFixed(2),
+          h.wearCost.toFixed(2),
+          h.extrasCost.toFixed(2),
+          h.laborCost.toFixed(2),
+          h.bufferCost.toFixed(2),
+          h.totalCost.toFixed(2),
+          h.retailValue ? h.retailValue.toFixed(2) : "",
+        ]);
+
+        const csvContent = [
+          headers.join(","),
+          ...rows.map((r) => r.join(",")),
+        ].join("\n");
+        downloadFile(
+          csvContent,
+          `3d-print-ledger-${new Date().toISOString().split("T")[0]}.csv`,
+          "text/csv;charset=utf-8;",
+        );
+        showToast("CSV exported");
+      }
+
+      function exportJSON() {
+        const backup = {
+          exportedAt: new Date().toISOString(),
+          spools,
+          history,
+          settings: JSON.parse(
+            localStorage.getItem(STORAGE_KEYS.SETTINGS) || "{}",
+          ),
+        };
+        downloadFile(
+          JSON.stringify(backup, null, 2),
+          `bambu-p2s-backup-${new Date().toISOString().split("T")[0]}.json`,
+          "application/json",
+        );
+        showToast("JSON backup downloaded");
+      }
+
+      function importJSON(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = JSON.parse(e.target.result);
+            if (Array.isArray(data.spools)) spools = data.spools;
+            if (Array.isArray(data.history)) history = data.history;
+            if (data.settings)
+              localStorage.setItem(
+                STORAGE_KEYS.SETTINGS,
+                JSON.stringify(data.settings),
+              );
+            saveSpoolsToStorage();
+            saveHistoryToStorage();
+            loadSettings();
+            recalculate();
+            showToast("Backup restored successfully!");
+          } catch (err) {
+            showToast("Invalid JSON backup file");
+          }
+        };
+        reader.readAsText(file);
+        event.target.value = "";
+      }
+
+      function downloadFile(content, filename, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      // ==================== MISC HELPERS ====================
+      function updateBadges() {
+        document.getElementById("spool-count-badge").textContent =
+          spools.length;
+        document.getElementById("mspool-count-badge").textContent =
+          spools.length;
+        document.getElementById("history-count-badge").textContent =
+          history.length;
+        document.getElementById("mhistory-count-badge").textContent =
+          history.length;
+      }
+
+      function formatEuro(amount) {
+        return "€" + (Number(amount) || 0).toFixed(2);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      let toastTimeout;
+      function showToast(msg) {
+        const toast = document.getElementById("toast");
+        document.getElementById("toast-message").textContent = msg;
+        toast.classList.remove("translate-x-full", "opacity-0");
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.classList.add("translate-x-full", "opacity-0");
+        }, 2600);
+      }
+
+      // Run on load
+      window.addEventListener("DOMContentLoaded", init);
+    </script>
+  </body>
+</html>

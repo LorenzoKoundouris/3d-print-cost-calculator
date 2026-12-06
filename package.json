@@ -1,0 +1,14 @@
+{
+  "name": "print-cost",
+  "version": "1.0.0",
+  "description": "Mobile-first 3D print true cost and maintenance tracker for Bambu Lab P2S",
+  "private": true,
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "3d-printing",
+    "bambu-lab",
+    "cost-calculator"
+  ]
+}
